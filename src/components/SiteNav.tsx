@@ -3,12 +3,13 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Radar, Menu, X, Search, Map, BarChart3 } from "lucide-react";
+import { Radar, Menu, X, Search, Map, BarChart3, Box } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ButtonLink } from "@/components/ui/button";
 
 const LINKS = [
   { href: "/", label: "RERA Search", icon: Search, exact: true },
+  { href: "/tours", label: "3D Tours", icon: Box },
   { href: "/map", label: "Map Explorer", icon: Map },
   { href: "/insights", label: "Market Insights", icon: BarChart3 },
 ];

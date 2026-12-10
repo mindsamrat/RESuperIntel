@@ -39,13 +39,23 @@ export function Reveal({
     return () => obs.disconnect();
   }, []);
 
+  // Cast the polymorphic tag to a concrete component type so strict JSX children
+  // inference (React 19 + @react-three/fiber global JSX types) doesn't resolve
+  // `children` to `never`.
+  const Comp = (Tag ?? "div") as React.FC<{
+    ref?: React.Ref<HTMLElement>;
+    className?: string;
+    style?: React.CSSProperties;
+    children?: React.ReactNode;
+  }>;
+
   return (
-    <Tag
+    <Comp
       ref={ref}
       className={cn("reveal", visible && "is-visible", className)}
       style={{ transitionDelay: `${delay}ms` }}
     >
       {children}
-    </Tag>
+    </Comp>
   );
 }

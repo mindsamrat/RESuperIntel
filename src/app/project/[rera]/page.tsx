@@ -17,6 +17,8 @@ import {
   Layers3,
   Home,
   BadgeCheck,
+  Box,
+  Play,
 } from "lucide-react";
 import {
   PROJECTS,
@@ -25,6 +27,7 @@ import {
   projectsByBuilder,
   STATUS_META,
 } from "@/data/rera";
+import { tourByRera } from "@/data/tours";
 import { SiteNav } from "@/components/SiteNav";
 import { SiteFooter } from "@/components/SiteFooter";
 import { StatusBadge } from "@/components/ui/badge";
@@ -65,6 +68,8 @@ export default async function ProjectPage({
   const { rera } = await params;
   const p = projectByRera(rera);
   if (!p) notFound();
+
+  const tour = tourByRera(rera);
 
   const builder = builderBySlug(p.builderSlug);
   const related = projectsByBuilder(p.builderSlug)
@@ -174,6 +179,35 @@ export default async function ProjectPage({
               value={p.configs.join(" · ")}
             />
           </div>
+
+          {/* 3D tour banner */}
+          {tour && (
+            <Link
+              href={`/tours/${tour.id}`}
+              className="group mt-6 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[var(--accent)]/30 bg-[linear-gradient(100deg,rgba(255,106,43,0.12),rgba(255,45,111,0.06))] p-4 transition-colors hover:border-[var(--accent)]/55 sm:p-5"
+            >
+              <div className="flex items-center gap-4">
+                <span className="relative grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[linear-gradient(135deg,#ff6a2b,#ff2d6f)] text-white">
+                  <Box size={22} />
+                  <span className="pulse-ring absolute inset-0 rounded-xl" />
+                </span>
+                <div>
+                  <p className="flex items-center gap-2 text-[15px] font-bold text-white">
+                    Walk through this home in 3D
+                    <span className="rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                      LIVE
+                    </span>
+                  </p>
+                  <p className="mt-0.5 text-[13px] text-[var(--fg-muted)]">
+                    {tour.config} · move room to room before you ever visit
+                  </p>
+                </div>
+              </div>
+              <span className="hidden shrink-0 items-center gap-2 rounded-full bg-white/[0.06] px-4 py-2.5 text-sm font-semibold text-white transition-colors group-hover:bg-white/[0.12] sm:inline-flex">
+                <Play size={15} className="fill-current" /> Launch tour
+              </span>
+            </Link>
+          )}
 
           <div className="mt-8 grid gap-6 lg:grid-cols-[1.7fr_1fr]">
             {/* LEFT */}

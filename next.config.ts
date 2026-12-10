@@ -3,9 +3,11 @@ import type { NextConfig } from "next";
 /**
  * Content-Security-Policy.
  * The map section loads raster tiles from CartoDB and geodata attribution from
- * OpenStreetMap, so those hosts are allow-listed for images/connections.
- * `'unsafe-inline'` for styles is required by Tailwind + inline style attributes;
- * scripts are restricted to same-origin plus Next's inline hydration.
+ * OpenStreetMap, so those hosts are allow-listed for images/connections. The 3D
+ * tour (WebGL) renders to canvas and may use blob workers, so `worker-src`/
+ * `media-src` allow `blob:`. `'unsafe-inline'` for styles is required by Tailwind
+ * + inline style attributes; scripts are restricted to same-origin plus Next's
+ * inline hydration.
  */
 const csp = [
   "default-src 'self'",
@@ -14,6 +16,8 @@ const csp = [
   "img-src 'self' data: blob: https://*.basemaps.cartocdn.com https://*.openstreetmap.org",
   "font-src 'self' data:",
   "connect-src 'self' https://*.basemaps.cartocdn.com https://*.openstreetmap.org",
+  "worker-src 'self' blob:",
+  "media-src 'self' blob:",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
