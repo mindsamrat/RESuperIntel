@@ -4,7 +4,7 @@ export const NL = 20;
 /** Uniforms shared by every material */
 export const G = {
   uTime: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uFogC: { value: new THREE.Color() }, uFogS: { value: new THREE.Color() }, uFogD: { value: 0.0006 },
-  uLamp: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -100, 0, 0)) }, uLampC: { value: new THREE.Color(1, 0.62, 0.3) }, uCenter: { value: new THREE.Vector3() }, uNoise: { value: null as THREE.Texture | null },
+  uLamp: { value: Array.from({ length: NL }, () => new THREE.Vector4(0, -100, 0, 0)) }, uLampC: { value: new THREE.Color(1, 0.62, 0.3) }, uCenter: { value: new THREE.Vector3() }, uNoise: { value: null as THREE.Texture | null }, uSat: { value: null as THREE.Texture | null },
 };
 export const FOG = /* glsl */`
 uniform vec3 uSun,uFogC,uFogS;uniform float uFogD;
@@ -34,23 +34,25 @@ export function patch<T extends THREE.Material>(m: T, h: Hooks): T {
   return m;
 }
 
+/** Sentinel-2 surface reflectance for the whole map, 10 m per pixel */
+const SAT = 'uniform sampler2D uSat;vec3 sat(vec2 p){return texture(uSat,(p+vec2(6600.,6400.))/vec2(10600.,20700.)).rgb*.5+.012;}';
 export const KIND_V = 'attribute float aKind;attribute vec2 aUv;varying float vK;varying vec2 vU;';
 export function groundMat(tex: THREE.DataArrayTexture, marks: boolean) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95 });
   if (marks) { m.polygonOffset = true; m.polygonOffsetFactor = -3; m.polygonOffsetUnits = -6; }
   return patch(m, {
     key: 'ground' + marks, uniforms: { uG: { value: tex } }, vpars: KIND_V, vert: 'vK=aKind;vU=aUv;',
-    fpars: `precision highp sampler2DArray;uniform sampler2DArray uG;varying float vK;varying vec2 vU;float gH=0.,gPud=0.;
+    fpars: SAT + `precision highp sampler2DArray;uniform sampler2DArray uG;varying float vK;varying vec2 vU;float gH=0.,gPud=0.;
       float ripple(vec2 p){vec2 i=floor(p),f=fract(p)-.5;float h=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5);float t=fract(uTime*1.3+h);float d=length(f+vec2(h,fract(h*7.))*.4-.2);return sin((d-t*.45)*60.)*smoothstep(.09,.0,abs(d-t*.45))*(1.-t);}`,
     map: `int k=int(vK+.5);vec3 gn=normalize(cross(dFdx(vW),dFdy(vW)));bool side=abs(gn.y)<.6;vec2 p=side?vU:vW.xz;
       vec4 n1=texture(uNoise,vW.xz*.011),n2=texture(uNoise,vW.xz*.057);
       int ly=k>5?6:k;float sc=k==2||k==3?.31:k==5?.4:.25;vec4 t=texture(uG,vec3(p*sc,float(ly)));
       if(k==0||k==3||k==2){vec4 t2=texture(uG,vec3(p*sc*.23+.37,float(ly)));t.rgb=mix(t.rgb,t2.rgb,.4);}
       vec3 c=t.rgb;gH=t.a;
+      if(!side&&(k==2||k==3)){vec3 s=sat(vW.xz+(n1.rg-.5)*9.);float veg=smoothstep(-.03,.08,(s.g-s.r)/(s.g+s.r)+(n2.g-.5)*.12);vec3 a=texture(uG,vec3(p*.31,2.)).rgb/max(textureLod(uG,vec3(.5,.5,2.),9.).rgb,.01),b=texture(uG,vec3(p*.31,3.)).rgb/max(textureLod(uG,vec3(.5,.5,3.),9.).rgb,.01);c=s*mix(a,b*vec3(.95,1.12,.8),veg)*1.25;}
       if(k==0){float patchy=smoothstep(.56,.6,n1.g)*.35;c*=(.78+n1.r*.55)*(1.-patchy*.5);c=mix(c,vec3(.115,.095,.07),smoothstep(.5,.78,n2.r)*.2);c=mix(c,c*.5,smoothstep(.66,.74,n2.a)*.5);}
       else if(k==1){c*=.7+n1.g*.55;c*=mix(1.,.55,smoothstep(.58,.75,n2.r));}
-      else if(k==2)c*=.62+n1.r*.7;
-      else if(k==3)c=mix(c,vec3(.23,.17,.1)*(.7+t.a*.5),smoothstep(.54,.66,n1.g)*.75);
+      else if(k==2||k==3)c*=.75+n1.r*.5;
       else if(k==6){c*=.62+n2.g*.6;if(side)c*=mix(1.,.55,smoothstep(.45,.8,texture(uNoise,vec2(vU.x*.09,vU.y*.05)).r));}
       else if(k==7){float s=step(.5,fract(vU.x*.5));c=mix(vec3(.02),vec3(.62,.36,.02),s)*(.45+n2.g*.7);c=mix(c,t.rgb*.38,smoothstep(.62,.74,n2.a*.7+n1.g*.4));}
       else if(k>=8){float w=smoothstep(.62,.42,texture(uNoise,vW.xz*.21).g*.6+n1.b*.2+t.a*.12);c=k==8?vec3(.74,.73,.68):vec3(.78,.5,.05);c*=.6+n2.g*.5;diffuseColor.a=1.;if(w<.35)discard;}
@@ -88,12 +90,12 @@ export function propMat(o: { key?: string; begin?: string; vpars?: string; clear
 export function leafMat(tex: THREE.Texture, key: string) {
   const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.75, alphaToCoverage: true });
   return patch(m, { key: 'leaf' + key, vpars: 'varying float vB;', begin: 'vec3 ip=instanceMatrix[3].xyz;float wv=(uv.x+uv.y-1.);transformed+=vec3(sin(uTime*1.7+ip.x+position.y),.0,cos(uTime*1.3+ip.z+position.x))*(.05+uWet*.12)*(position.y*.12);vB=fract(ip.x*.37+ip.z*.71);', fpars: 'varying float vB;',
-    end: 'float back=max(dot(normalize(vW-cameraPosition),uSun),0.);reflectedLight.directDiffuse+=diffuseColor.rgb*uFogS*back*back*.35*(1.-uNight);reflectedLight.indirectDiffuse*=.75;', rough: 'diffuseColor.rgb*=mix(vec3(.75,.85,.7),vec3(1.15,1.05,.8),vB);' });
+    end: 'float back=max(dot(normalize(vW-cameraPosition),uSun),0.);reflectedLight.directDiffuse+=diffuseColor.rgb*uFogS*back*back*.35*(1.-uNight);reflectedLight.indirectDiffuse*=.75;', rough: 'diffuseColor.rgb*=mix(vec3(.66,.72,.6),vec3(.98,.9,.68),vB);' });
 }
 /** Unlit-ish emissive boards */
 export function boardMat(tex: THREE.Texture, glow: number) { return patch(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }), { key: 'board' + glow, emis: `totalEmissiveRadiance+=diffuseColor.rgb*uNight*${glow.toFixed(2)};` }); }
 export function farMat() {
-  return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { key: 'far', vpars: 'uniform float uR;', uniforms: { uR: farR }, begin: 'if(max(abs(floor(position.x/256.)*256.+128.-uCenter.x),abs(floor(position.z/256.)*256.+128.-uCenter.z))<uR)transformed=vec3(0.,-9e3,0.);', fpars: 'float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}',
+  return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), { key: 'far', vpars: 'uniform float uR;', uniforms: { uR: farR }, begin: 'if(max(abs(floor(position.x/256.)*256.+128.-uCenter.x),abs(floor(position.z/256.)*256.+128.-uCenter.z))<uR)transformed=vec3(0.,-9e3,0.);', rough: '{vec3 gn=normalize(cross(dFdx(vW),dFdy(vW)));if(abs(gn.y)>.6)diffuseColor.rgb=sat(vW.xz);}', fpars: SAT + 'float hh(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*45758.5);}',
     emis: 'if(vW.y>1.&&uNight>.01){vec2 q=floor(vec2((vW.x+vW.z)/3.2,vW.y/3.2));totalEmissiveRadiance+=vec3(1.,.72,.42)*step(.62,hh(q))*uNight*.35;}' });
 }
 export const farR = { value: 900 };

@@ -1,4 +1,4 @@
-"""Compile Overture/OSM extracts (parquet, see tools/fetch_overture.py) into public/city.bin.gz.
+"""Compile Overture/OSM extracts (tools/fetch_overture.py) and measured rasters (tools/fetch_satellite.py) into public/city.bin.gz.
 Local frame: origin = Khodadad Circle (Dadar TT); x east, z south, metres."""
 import sys,json,gzip,math,heapq,collections as C,time
 import numpy as np,shapely as S,pyarrow.parquet as pq
@@ -291,12 +291,29 @@ if __name__=='__main__':
     ptc=S.points(cent);inI=S.contains(ind,ptc);inC=S.contains(com,ptc)
     # kinds 0 chawl/old 1 rcc apartment 2 apartment balconies 3 painted mid-rise 4 glass office 5 modern tower 6 colonial stone 7 art deco 8 informal 9 mill/industrial
     rs_=np.random.RandomState(7).rand(len(bl),3)
+    # measured data (tools/fetch_satellite.py): height, roof colour, canopy
+    M=np.load(f'{SRC}/sat.npz');mH,mP,mC,mS=M['H'].astype(np.float32),M['P'].astype(np.float32),M['C'].astype(np.float32),M['S'].astype(np.float32)
+    GX,GZ=-6600,-6400
+    def inside(g,res):
+        a=g.bounds;xs=np.arange(math.floor(a[0]/res)*res+res/2,a[2],res);zs=np.arange(math.floor(a[1]/res)*res+res/2,a[3],res);X,Z=np.meshgrid(xs,zs);X=X.ravel();Z=Z.ravel()
+        m=S.contains_xy(g,X,Z) if len(X) else np.zeros(0,bool)
+        if m.any():X,Z=X[m],Z[m]
+        else:X,Z=np.array([(a[0]+a[2])/2]),np.array([(a[1]+a[3])/2])
+        sh=mH.shape if res==2 else mS.shape;return np.clip(((Z-GZ)/res).astype(int),0,sh[0]-1),np.clip(((X-GX)/res).astype(int),0,sh[1]-1)
+    msr=np.zeros(len(bl));rgb=np.zeros((len(bl),3));built=np.zeros(mH.shape,bool)
+    for i,g in enumerate(bg):
+        if g.is_empty:continue
+        ix=inside(g,2);built[ix]=True
+        if mP[ix].mean()>.12:msr[i]=np.percentile(mH[ix],75)
+        rgb[i]=np.median(mS[inside(g,10)],0)
+    log('measured',int((msr>0).sum()),'of',len(bl),'over 45 m',int((msr>=45).sum()))
     def attr(i,A):
         x=bl[i];nm=name(x);n=nm.lower();r,r2,r3=rs_[i];z=cent[i][1];c=(int(cent[i][0]//70),int(cent[i][1]//70))
         south=z>6800; lat_mid=2500<z<=6800
         h=x['height'];
         if h and h>330:h=None
         if not h and x['num_floors']:h=x['num_floors']*3.1+.8
+        if not h and msr[i]>0:h=max(2.7,float(msr[i]))
         known=bool(h);cl=x['class']
         if not h:
             if small[c]>=22 and A<90:h=3+r*3.4
@@ -312,7 +329,7 @@ if __name__=='__main__':
                 h=3.2*(3+int(r*5))+.8
                 if r2<.04 and not south:h=60+r*80
             else:h=8+r*10
-        if small[c]>=22 and A<90 and not known:k=8
+        if small[c]>=22 and A<90 and h<9.5:k=8
         elif cl in('industrial','warehouse') or (inI[i] and A>250 and h<16):k=9
         elif h>=45:k=4 if (inC[i] or cl in('office','commercial')) and r2>.35 else 5
         elif inC[i] and A>500 and r3<.45 and h>14:k=4
@@ -323,9 +340,9 @@ if __name__=='__main__':
         for q,(hh_,kk) in {'gateway of india':(.1,6),'maharaj terminus':(20,6),'taj mahal palace':(24,6),'municipal corporation of greater':(26,6)}.items():
             if q in n:h,k=hh_,kk
         if abs(cent[i][0]+4094)<45 and abs(cent[i][1]-3882)<50: h,k=(2.4 if 'haji ali' in n else 5.5),6  # dargah is modelled by hand
-        return h,k,nm if (nm and (known or A>300)) else ''
+        return h,k,nm if (nm and A>120) else ''
     lay=['road','walk','ground','park','sand','rail']
-    bpt=[];bfl=[];boff=[0];bh=[];bk=[];bn=[];hpt=[];hoff=[0];hb=[]
+    bpt=[];bfl=[];boff=[0];bh=[];bk=[];bn=[];bc=[];hpt=[];hoff=[0];hb=[]
     ring_pt=[];ring_off=[0];ring_flag=[]
     tiles=[]
     for k in keys:
@@ -333,7 +350,7 @@ if __name__=='__main__':
         q=lambda a:np.clip(np.round((a-[cx,cz])*32),-32767,32767).astype(np.int16)
         t=[k[0],k[1],len(bh)]
         for i,p,fl,holes,A in o['B']:
-            h,kd,nm=attr(i,A);bpt.append(q(p));bfl+=list(fl);boff.append(boff[-1]+len(p));bh.append(int(h*10));bk.append(kd);bn.append(sid(nm))
+            h,kd,nm=attr(i,A);bpt.append(q(p));bfl+=list(fl);boff.append(boff[-1]+len(p));bh.append(int(h*10));bk.append(kd);bn.append(sid(nm));c5=np.clip(rgb[i],0,255).astype(int)>>3;bc.append(int(c5[0]<<10|c5[1]<<5|c5[2]))
         t.append(len(bh))
         for L in o['L']:
             t.append(len(ring_flag))
@@ -343,6 +360,14 @@ if __name__=='__main__':
                     ring_pt.append(q(r));ring_off.append(ring_off[-1]+len(r));ring_flag.append(1 if ri else 0)
         t.append(len(ring_flag));tiles.append(t)
     log('b',len(bh),'bpts',boff[-1],'rings',len(ring_flag),'ring pts',ring_off[-1])
+    # ---- trees: local maxima of the canopy model, clear of roofs, grouped by tile
+    from scipy.ndimage import maximum_filter,gaussian_filter
+    cs=gaussian_filter(mC,.6)+np.random.RandomState(3).rand(*mC.shape)*.01
+    pk=(cs==maximum_filter(cs,size=3))&(mC>=3.5)&~built&(mP<.45);zi,xi=np.nonzero(pk);tx=GX+xi*2+1.;tz=GZ+zi*2+1.;hgt=mC[zi,xi];ti={(t[0],t[1]):n for n,t in enumerate(tiles)}
+    own_=np.array([ti.get((int(a//T),int(b//T)),-1) for a,b in zip(tx,tz)]);o_=np.argsort(own_,kind='stable');o_=o_[own_[o_]>=0];tt=np.array(tiles)[own_[o_]]
+    tp=np.round(np.c_[tx[o_]-(tt[:,0]+.5)*T,tz[o_]-(tt[:,1]+.5)*T]*32).astype(np.int16);to=np.searchsorted(own_[o_],np.arange(len(tiles)+1)).astype(np.uint32);log('trees',len(tp))
+    from PIL import Image;import io
+    bio=io.BytesIO();Image.fromarray(M['S']).save(bio,'WEBP',quality=82,method=6);sat=np.frombuffer(bio.getvalue(),np.uint8);log('ground image',len(sat)/1e3,'kB')
     # ---- graph
     ep=[];eh=[];eo=[0];em=[]
     for p in pieces:
@@ -364,7 +389,7 @@ if __name__=='__main__':
         n=name(x)
         if any(k in c for k in KEEP) and 3<len(n)<27 and (x.get('confidence') or 0)>.45 and not n.lower().startswith(('dr ','dr.','adv')):sh.append((x['g'].x,x['g'].y,sid(n)))
     log('shops',len(sh))
-    A={'bpt':np.concatenate(bpt),'bfl':np.array(bfl,np.uint8),'boff':np.array(boff,np.uint32),'bh':np.array(bh,np.uint16),'bk':np.array(bk,np.uint8),'bn':np.array(bn,np.uint32),
+    A={'bpt':np.concatenate(bpt),'bfl':np.array(bfl,np.uint8),'boff':np.array(boff,np.uint32),'bh':np.array(bh,np.uint16),'bk':np.array(bk,np.uint8),'bn':np.array(bn,np.uint32),'bc':np.array(bc,np.uint16),'tp':tp,'th':np.clip(hgt[o_]*8,0,255).astype(np.uint8),'to':to,'sat':sat,
        'rpt':np.concatenate(ring_pt),'roff':np.array(ring_off,np.uint32),'rfl':np.array(ring_flag,np.uint8),'tiles':np.array(tiles,np.int32),
        'np':npos.astype(np.float32),'ep':np.concatenate(ep).astype(np.float32),'eh':np.round(np.concatenate(eh)*100).astype(np.uint16),'eo':np.array(eo,np.uint32),'em':np.array(em,np.int32),
        'lp':np.concatenate(rp).astype(np.float32),'lo':np.array(ro,np.uint32),'lk':np.array(rk,np.uint8),

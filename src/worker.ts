@@ -57,14 +57,19 @@ function building(b: number, cx: number, cz: number, w: WB, det: MeshB | null) {
       let y = y0;
       if (shop) { const row = Math.floor(hash(b, i + 50) * 4); band(0, 3.4, row + 0.002, row + 0.998, L.shop + (hash(b, i + 70) < 0.5 ? 0 : 1), Math.floor(hash(b, i + 9) * 4), Math.max(1, Math.round(len / 3.4))); y = 3.4; }
       const floors = Math.max(1, Math.round((y1 - y) / fh)); if (y1 > y) band(y, y1, 0, layer === L.blank ? (y1 - y) / fh : floors, layer, u0, layer === L.blank ? len / 3.2 : bays);
-      if (!det || !ground) continue;
+      if (!det) continue;
       const yaw = Math.atan2(nx, nz), px = (X[i] + X[j]) / 2, pz = (Z[i] + Z[j]) / 2, th = (y1 - y) / floors;
       const TT: RGB = [tint[0] ** 0.4545, tint[1] ** 0.4545, tint[2] ** 0.4545];
       if (shop) { // awnings and shutters boxes
         const m = Math.max(1, Math.round(len / 3.4)), sw = len / m;
         for (let s = 0; s < m; s++) { const q = hash(b * 31 + i, s); if (q > 0.62) continue; const o = (s + 0.5) * sw - len / 2; det.use({ c: q < 0.15 ? hex(0x2f6fa8) : q < 0.3 ? hex(0xb8452f) : q < 0.45 ? hex(0x3f7f5a) : hex(0x8d8a80), r: 0.85 }).at(px, 0, pz, yaw); const d = 0.9 + q; const x0 = o - sw * 0.47, x1 = o + sw * 0.47; det.quad([x0, 2.55, d], [x1, 2.55, d], [x1, 2.95, 0.02], [x0, 2.95, 0.02]); det.quad([x0, 2.95, 0.0], [x1, 2.95, 0.0], [x1, 2.53, d], [x0, 2.53, d]); det.quad([x0, 2.38, d], [x1, 2.38, d], [x1, 2.55, d], [x0, 2.55, d]); }
       }
-      if (fl && len > 3.5 && kd !== 4 && kd !== 5 && kd !== 8 && kd !== 9 && y1 < 45) {
+      if (kd !== 8 && kd !== 9 && len > 1.7) det.use({ c: TT, r: 0.92 }).at(px, 0, pz, yaw).front(0, y1 + 0.42, -0.08, len, 0.95, 0.2);
+      if (len > 5 && (kd === 4 || kd === 5 || y1 >= 45)) { // tower relief: floor slabs, and balconies on the street side
+        const nf = Math.min(floors, 22), bw = len / bays; det.at(px, 0, pz, yaw);
+        for (let f = 1; f <= nf; f++) { const yy = y + f * th; det.use({ c: kd === 4 ? [0.42, 0.45, 0.47] : TT, r: 0.8 }).front(0, yy, 0.09, len, kd === 4 ? 0.22 : 0.3, 0.18); if (kd !== 4 && fl) for (let s = 0; s < bays; s++) if ((s + seed) % 3 === 0) { det.use({ c: TT, r: 0.9 }).front(-len / 2 + (s + 0.5) * bw, yy - th, 0.6, bw * 0.94, 0.15, 1.2); det.use({ c: [0.5, 0.62, 0.66], r: 0.12, m: 0.5 }).front(-len / 2 + (s + 0.5) * bw, yy - th + 0.6, 1.17, bw * 0.94, 0.95, 0.05); } }
+      }
+      if (ground && fl && len > 3.5 && kd !== 4 && kd !== 5 && kd !== 8 && kd !== 9 && y1 < 45) {
         const deep = kd === 0 || kd === 2 || kd === 7 ? 1.05 : 0.45, bw = len / bays; det.at(px, 0, pz, yaw);
         for (let f = 0; f < floors; f++) {
           const yy = y + f * th;
@@ -82,7 +87,7 @@ function building(b: number, cx: number, cz: number, w: WB, det: MeshB | null) {
     }
   };
   const cap = (X: number[], Z: number[], y: number, ly: number, t: RGB) => { const f = [ly, seed, grime, 0], s = w.pos.length / 3, F: number[] = []; for (let i = 0; i < n; i++) { w.v(X[i], y, Z[i], 0, 1, 0, X[i] / 3.2, Z[i] / 3.2, f, t); F.push(X[i], Z[i]); } const tr = earcut(F); for (let i = 0; i < tr.length; i += 3) { const [p, q, r] = [tr[i], tr[i + 1], tr[i + 2]]; const up = (Z[q] - Z[p]) * (X[r] - X[p]) - (X[q] - X[p]) * (Z[r] - Z[p]); up > 0 ? w.idx.push(s + p, s + q, s + r) : w.idx.push(s + p, s + r, s + q); } };
-  const roofT = kd === 8 ? lin(hex([0x3f6f9f, 0x8a8a86, 0x8f5a40, 0x6f7f80, 0x2f5f9a][seed % 5])) : kd === 9 ? lin(hex(0x8a8178)) : ([0.42, 0.4, 0.37] as RGB);
+  const rc = C.bc[b], roofT = [rc >> 10, rc >> 5 & 31, rc & 31].map(v => 0.03 + v / 31 * 0.52) as RGB; // seen from orbit
   const roofL = kd === 8 || kd === 9 ? L.tin : L.roof;
   if (podium) { const [X, Z] = ring(0.8); wall(xs, zs, 0, podium, true); cap(xs, zs, podium, L.roof, roofT); wall(X, Z, podium, H, false); cap(X, Z, H, L.roof, roofT); }
   else { wall(xs, zs, 0, H, true); cap(xs, zs, H, roofL, roofT); }
@@ -136,7 +141,7 @@ function tile(key: number): TileMsg | null {
     }
   }
   // buildings
-  for (let b = T[ti + 2]; b < T[ti + 3]; b++) if (C.bh[b] < 450) building(b, cx, cz, w, det); else col.push();
+  for (let b = T[ti + 2]; b < T[ti + 3]; b++) building(b, cx, cz, C.bh[b] < 450 ? w : new WB(), det); // towers are drawn with the skyline, so only their relief is needed here
   // edges touching the tile
   const es = new Set<number>(); for (let x = Math.floor(X0 / 64); x < (X0 + TILE) / 64; x++) for (let z = Math.floor(Z0 / 64); z < (Z0 + TILE) / 64; z++) for (const i of C.cell(x * 64 + 1, z * 64 + 1) ?? []) es.add(C.segE[i]);
   const o = [0, 0, 0, 0, 0], q = [0, 0, 0, 0, 0];
@@ -180,11 +185,6 @@ function tile(key: number): TileMsg | null {
       if (y < 0.1 && (C.inRoad(x, z) || !C.isLand(x, z))) continue; if (y > 0.1 && overlapDeck(x, z, y, e)) continue;
       prop(0, x, y > 0.3 ? y + 0.8 : 0.1, z, r + (sd > 0 ? Math.PI / 2 : -Math.PI / 2), c <= 3 ? 1 : 0.72); if (y < 0.3) col.push(x, z, 0.16);
     }
-    if (c >= 1 && c <= 6 && C.eh[a] === 0) for (const sd of [1, -1]) for (let t = 6 + 5 * hash(e, 5); t < len - 6; t += 8.5) {
-      const h = hash(e * 4 + sd + 1, Math.floor(t)), dens = c === 5 ? 0.42 : c === 6 ? 0.2 : 0.3; if (h > dens) continue;
-      const [x, y, z] = side(t, sd * (hw + 1.25)); if (y > 0 || !own(x, z) || !C.inLayer(1, x, z)) continue; const pt = { x, z }; if (C.pushBuildings(pt, 1.0)) continue; pt.x = x; pt.z = z;
-      const tight = !!C.pushBuildings(pt, 3.4); prop(tight ? 17 : h < 0.05 ? 16 : h < 0.27 ? 15 : 17, x, 0.1, z, h * 60, (tight ? 0.62 : 0.8) + hash(e, t | 0) * 0.45); col.push(x, z, 0.28);
-    }
     if (C.parks(e)) for (let t = 11; t < len - 12; t += 5.4) {
       const h = hash(e, 1000 + (t | 0)); if (h > 0.6) continue; const [x, y, z, r] = side(t, hw - 1.0); if (y > 0 || !own(x, z)) continue;
       if (h < 0.24) for (let k = 0; k < 5; k++) { if (hash(e, t * 9 + k | 0) < 0.25) continue; const p = side(t - 2 + k * 0.85, hw - 0.85); prop(hash(e, t * 7 + k | 0) < 0.6 ? 7 : 8, p[0], 0, p[2], p[3] + 1.25, hash(e, t * 5 + k | 0)); col.push(p[0], p[2], 0.45); }
@@ -211,8 +211,14 @@ function tile(key: number): TileMsg | null {
     }
   }
   // mapped points
-  for (let i = 0; i < C.tree.length; i += 2) if (own(C.tree[i], C.tree[i + 1]) && !C.inRoad(C.tree[i], C.tree[i + 1])) { const h = hash(i, 4); prop(h < 0.2 ? 16 : h < 0.65 ? 15 : 17, C.tree[i], 0, C.tree[i + 1], h * 40, 0.8 + h * 0.5); col.push(C.tree[i], C.tree[i + 1], 0.28); }
-  if (T[ti + 7] < T[ti + 8]) for (let x = X0 + 5; x < X0 + TILE; x += 11) for (let z = Z0 + 5; z < Z0 + TILE; z += 11) { const h = hash(x | 0, z | 0), px = x + h * 8 - 4, pz = z + hash(z | 0, x | 0) * 8 - 4; if (!C.inLayer(3, px, pz)) continue; const edge = !C.inLayer(3, px + 9, pz) || !C.inLayer(3, px - 9, pz) || !C.inLayer(3, px, pz + 9) || !C.inLayer(3, px, pz - 9); if (h < (edge ? 0.55 : 0.05)) { prop(h < 0.12 ? 16 : h < 0.35 ? 15 : 17, px, 0, pz, h * 90, 0.8 + hash(x | 0, 3) * 0.5); col.push(px, pz, 0.28); } }
+  // every tree the canopy model sees, nudged off the carriageway where branches overhang it
+  const row = ti / 11, planted = new Set<number>();
+  for (let i = C.to[row]; i < C.to[row + 1]; i++) {
+    const pt = { x: C.tp[i * 2] / 32 + cx, z: C.tp[i * 2 + 1] / 32 + cz }, H = C.th[i] / 8, h = hash(i, 4);
+    if (C.inRoad(pt.x, pt.z)) { C.surface(pt.x, pt.z, 0, S); if (S.edge < 0) continue; const e = S.edge; let best = 1e9, bs = 0; for (let t = 0; t < C.elen[e]; t += 2) { C.at(e, t, o); const d = Math.hypot(o[0] - pt.x, o[2] - pt.z); if (d < best) { best = d; bs = t; } } C.at(e, bs, o); const sd = (pt.x - o[0]) * -o[4] + (pt.z - o[2]) * o[3] > 0 ? 1 : -1, f = C.width(e) / 2 + 1.1; pt.x = o[0] - o[4] * f * sd; pt.z = o[2] + o[3] * f * sd; }
+    C.pushBuildings(pt, 0.5); if (C.inRoad(pt.x, pt.z) || !C.isLand(pt.x, pt.z)) continue; const k = Math.floor(pt.x / 3) * 40000 + Math.floor(pt.z / 3); if (planted.has(k)) continue; planted.add(k);
+    const kind = H > 7 && h < 0.13 ? 16 : h < 0.78 ? 15 : 17; prop(kind, pt.x, 0, pt.z, h * 90, Math.max(0.55, Math.min(2.3, H / (kind === 16 ? 10.5 : 7.4)))); col.push(pt.x, pt.z, 0.28);
+  }
   for (let i = 0; i < C.sig.length; i += 2) if (own(C.sig[i], C.sig[i + 1])) { C.surface(C.sig[i], C.sig[i + 1], 0, S); if (S.edge < 0) continue; const f = C.width(S.edge) / 2 + 0.5, x = C.sig[i] + S.dz * f, z = C.sig[i + 1] - S.dx * f; prop(1, x, 0.1, z, Math.atan2(S.dx, S.dz), i / 2); col.push(x, z, 0.2); }
   for (let i = 0; i < C.bus.length; i += 3) if (own(C.bus[i], C.bus[i + 1])) { const bx = C.bus[i], bz = C.bus[i + 1]; C.surface(bx, bz, 0, S); if (S.edge < 0 || S.dist > 25 || C.cls(S.edge) > 5) continue; const f = C.width(S.edge) / 2 + 1.5, sg = -1; C.at(S.edge, 0, o); let best = 1e9, bs = 0; for (let t = 0; t < C.elen[S.edge]; t += 3) { C.at(S.edge, t, o); const d = Math.hypot(o[0] - bx, o[2] - bz); if (d < best) { best = d; bs = t; } } C.at(S.edge, bs, o); const x = o[0] - o[4] * f * sg, z = o[2] + o[3] * f * sg; const pt = { x, z }; if (o[1] > 0 || C.inRoad(x, z) || C.pushBuildings(pt, 0.8)) continue; prop(2, x, 0.15, z, Math.atan2(o[3], o[4]) - Math.PI / 2, 0); col.push(x + o[3] * 1.4, z + o[4] * 1.4, 0.7, x - o[3] * 1.4, z - o[4] * 1.4, 0.7); }
   // shop signs from real place names

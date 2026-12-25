@@ -18,6 +18,8 @@ const CT: Record<string, new (b: ArrayBuffer, o: number, n: number) => Arr> = { 
 export class City {
   strings: string[];
   bpt!: Int16Array; bfl!: Uint8Array; boff!: Uint32Array; bh!: Uint16Array; bk!: Uint8Array; bn!: Uint32Array;
+  /** roof colour (RGB555 satellite reflectance); trees: tile-relative position / 32, height * 8, offset per tile row; WebP ground image */
+  bc!: Uint16Array; tp!: Int16Array; th!: Uint8Array; to!: Uint32Array; sat!: Uint8Array;
   rpt!: Int16Array; roff!: Uint32Array; rfl!: Uint8Array; tiles!: Int32Array;
   np!: Float32Array; ep!: Float32Array; eh!: Uint16Array; eo!: Uint32Array; em!: Int32Array;
   lp!: Float32Array; lo!: Uint32Array; lk!: Uint8Array;

@@ -18,7 +18,7 @@ npm run pack     # same, plus a base64 map for hosts that refuse .gz files
 | Throttle / brake | W / S or arrows | RT / LT |
 | Steer | A / D or arrows | Left stick |
 | Rear brake (slide) | Space | A |
-| Horn, camera | H, C | X, Y |
+| Horn, camera | H, C (V jumps to first person) | X, Y |
 | Map, weather | M, T | |
 | Back on the road | R | B |
 | Sound, pause | N, Esc | |
@@ -35,7 +35,9 @@ Phones get on-screen controls. Drag the view to look around.
 
 Real, from map data: street layout, names, one-ways, bridges, building footprints, railway lines, parks, coastline, mapped trees, signals, bus stops and shop names.
 
-Estimated or invented: most building heights, all facades, road widths where unmapped, vehicles, people, street furniture and hoardings. Terrain is flat and tunnels are left out.
+Measured from orbit: heights for 98,437 of 112,896 buildings (Google Open Buildings 2.5D Temporal 2023, which tops out near 100 m), 64,569 tree positions and heights (Meta / WRI canopy model), and ground and roof colour (Copernicus Sentinel-2, 10 m).
+
+Estimated or invented: the remaining building heights, all facades, road widths where unmapped, vehicles, people, street furniture and hoardings. Terrain is flat and tunnels are left out.
 
 ## Map data
 
@@ -43,7 +45,8 @@ Estimated or invented: most building heights, all facades, road widths where unm
 
 ```
 python tools/fetch_overture.py <release> <theme> <type>   # writes osm/<type>.parquet
-python tools/build_city.py osm public/city.bin.gz
+python tools/fetch_satellite.py osm                      # writes osm/sat.npz: heights, trees, ground colour
+python tools/build_city.py osm public/city.bin.gz        # then set MAP_GZ in src/main.ts to the new file size
 ```
 
 ## Code
