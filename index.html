@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mumbai Ride</title>
+<meta name="claude:search" content="An open-world 3D motorcycle game set on the real street map of Mumbai, from Colaba to Bandra and Sion, starting at Dadar TT circle. Ride a retro 350 through traffic, deliver dabbas against the clock, collect landmarks, and switch between golden hour, day, monsoon and night. Realistic browser driving game with a minimap and GPS routes.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14100e">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" hidden>
+  <div id="where"><b id="area"></b><span id="street"></span></div>
+  <div id="job" hidden><b id="jobT"></b><span id="jobS"></span><i id="jobClock"></i></div>
+  <div id="cash"></div>
+  <div id="turn" hidden><svg viewBox="0 0 40 40"><path id="arrow" d="M20 5 L30 18 H24 V35 H16 V18 H10 Z"/></svg><span id="dist"></span></div>
+  <button id="mapBtn" aria-label="Open map"><canvas id="mini" width="360" height="360"></canvas></button>
+  <div id="speed"><canvas id="dial" width="400" height="400"></canvas><b id="kmh">0</b><span>km/h</span><i id="gear">1</i></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="keys"></div>
+  <div id="top"><button id="camB">Camera</button><button id="moodB">Weather</button><button id="pauseB">Pause</button></div>
+</div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="tHorn">Horn</button><button id="tBrake">Brake</button><button id="tGas">Gas</button></div>
+<section id="title">
+  <div class="card">
+    <h1><span lang="mr">मुंबई</span>Mumbai Ride</h1>
+    <p>The whole island city, street for street. You start at Dadar TT.</p>
+    <div id="load"><i></i><span>Getting the map</span></div>
+    <nav id="menu" hidden>
+      <button data-m="free" class="go">Free ride</button>
+      <button data-m="dabba">Dabba run<small>Deliver tiffins before the clock runs out</small></button>
+      <button data-m="tour">Mumbai darshan<small><span id="seen">0</span> of <span id="total">18</span> landmarks found</small></button>
+    </nav>
+    <div id="opts" hidden><fieldset id="moods"><legend>Time and weather</legend></fieldset><fieldset id="quals"><legend>Graphics</legend></fieldset></div>
+    <p class="help" id="help"></p>
+    <p class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> and Overture Maps Foundation. Building heights are partly estimated.</p>
+  </div>
+</section>
+<section id="map" hidden><canvas id="big"></canvas><div class="bar"><b>Pick a destination</b><button id="mapGo" disabled>Set route</button><button id="mapJump" disabled>Jump there</button><button id="mapX">Close</button></div></section>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
