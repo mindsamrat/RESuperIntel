@@ -155,25 +155,32 @@ export class City {
   }
 
   /** A* over the road graph; returns list of signed edges and polyline [x,y,z,...] */
-  route(x0: number, z0: number, x1: number, z1: number): Float32Array | null {
-    const s = this.nearestNode(x0, z0), t = this.nearestNode(x1, z1); if (s < 0 || t < 0) return null;
+  route(x0: number, z0: number, x1: number, z1: number, edge = -1, yaw = 0): Float32Array | null {
+    const s = edge >= 0 ? -2 : this.nearestNode(x0, z0), t = this.nearestNode(x1, z1); if (s === -1 || t < 0) return null;
     const g = new Float32Array(this.nN).fill(1e9), from = new Int32Array(this.nN), np = this.np, tx = np[t * 2], tz = np[t * 2 + 1];
     const heap: number[] = [], key: number[] = [];
     const push = (n: number, k: number) => { let i = heap.length; heap.push(n); key.push(k); while (i) { const p = (i - 1) >> 1; if (key[p] <= key[i]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; [key[p], key[i]] = [key[i], key[p]]; i = p; } };
     const pop = () => { const r = heap[0], n = heap.pop()!, k = key.pop()!; if (heap.length) { heap[0] = n; key[0] = k; let i = 0; for (; ;) { let c = i * 2 + 1; if (c >= heap.length) break; if (c + 1 < heap.length && key[c + 1] < key[c]) c++; if (key[i] <= key[c]) break; [heap[c], heap[i]] = [heap[i], heap[c]]; [key[c], key[i]] = [key[i], key[c]]; i = c; } } return r; };
     const COST = [0.7, 0.8, 0.85, 0.95, 1.05, 1.5, 2, 2.6, 3.5]; const done = new Uint8Array(this.nN);
-    g[s] = 0; push(s, 0);
+    // Riding an edge already: leave by the end ahead, or turn back at a cost on two-way streets
+    const seed = new Map<number, number[]>(), arr = new Map<number, number>();
+    if (s >= 0) { g[s] = 0; push(s, 0); } else {
+      const a = this.eo[edge], b = this.eo[edge + 1], ep = this.ep; let bd = 1e18, bi = a, bt = 0, before = 0, acc = 0;
+      for (let i = a; i < b - 1; i++) { const ax = ep[i * 2], az = ep[i * 2 + 1], dx = ep[i * 2 + 2] - ax, dz = ep[i * 2 + 3] - az, L = Math.hypot(dx, dz) || 1e-3, u = Math.max(0, Math.min(1, ((x0 - ax) * dx + (z0 - az) * dz) / (L * L))), d = (ax + dx * u - x0) ** 2 + (az + dz * u - z0) ** 2; if (d < bd) { bd = d; bi = i; bt = u; before = acc + u * L; } acc += L; }
+      const dx = ep[bi * 2 + 2] - ep[bi * 2], dz = ep[bi * 2 + 3] - ep[bi * 2 + 1], fwd = dx * Math.sin(yaw) + dz * Math.cos(yaw) >= 0, cx = ep[bi * 2] + dx * bt, cz = ep[bi * 2 + 1] + dz * bt, h = (this.eh[bi] + (this.eh[bi + 1] - this.eh[bi]) * bt) / 100;
+      for (const f of [true, false]) { if (!f && this.oneway(edge)) continue; const nd = this.em[edge * 6 + (f ? 1 : 0)], c = (f ? acc - before : before) + (f === fwd ? 0 : 70), pts = [cx, h, cz]; for (let i = f ? bi + 1 : bi; f ? i < b : i >= a; f ? i++ : i--) pts.push(ep[i * 2], this.eh[i] / 100, ep[i * 2 + 1]); if (c < g[nd]) { g[nd] = c; seed.set(nd, pts); arr.set(nd, f ? edge + 1 : -(edge + 1)); from[nd] = 0; push(nd, c); } }
+    }
     while (heap.length) {
       const n = pop(); if (done[n]) continue; done[n] = 1; if (n === t) break;
       for (let a = this.adjO[n]; a < this.adjO[n + 1]; a++) {
-        const se = this.adjE[a], e = Math.abs(se) - 1; if (se < 0 && this.oneway(e)) continue;
+        const se = this.adjE[a], e = Math.abs(se) - 1; if (se < 0 && this.oneway(e)) continue; if (edge >= 0 && se === -(from[n] || arr.get(n) || 0)) continue; // no U-turns
         const m = this.em[e * 6 + (se > 0 ? 1 : 0)], c = g[n] + this.elen[e] * COST[this.cls(e)] + 4;
         if (c < g[m]) { g[m] = c; from[m] = se; push(m, c + 0.7 * Math.hypot(np[m * 2] - tx, np[m * 2 + 1] - tz)); }
       }
     }
     if (!done[t]) return null;
-    const segs: number[] = []; for (let n = t; n !== s;) { const se = from[n]; segs.push(se); n = this.em[(Math.abs(se) - 1) * 6 + (se > 0 ? 0 : 1)]; }
-    const out: number[] = [];
+    const segs: number[] = []; let n0 = t; for (let n = t; n !== s && from[n] !== 0;) { const se = from[n]; segs.push(se); n = this.em[(Math.abs(se) - 1) * 6 + (se > 0 ? 0 : 1)]; n0 = n; }
+    const out: number[] = [...(seed.get(n0) ?? [])];
     for (const se of segs.reverse()) { const e = Math.abs(se) - 1, a = this.eo[e], b = this.eo[e + 1]; for (let k = 0; k < b - a; k++) { const i = se > 0 ? a + k : b - 1 - k; out.push(this.ep[i * 2], this.eh[i] / 100, this.ep[i * 2 + 1]); } }
     return new Float32Array(out);
   }

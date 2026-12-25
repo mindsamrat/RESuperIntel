@@ -322,6 +322,7 @@ if __name__=='__main__':
         if 'church' in n or 'cathedral' in n or 'university' in n or 'terminus' in n or 'high court' in n or 'municipal corporation' in n:k=6
         for q,(hh_,kk) in {'gateway of india':(.1,6),'maharaj terminus':(20,6),'taj mahal palace':(24,6),'municipal corporation of greater':(26,6)}.items():
             if q in n:h,k=hh_,kk
+        if abs(cent[i][0]+4094)<45 and abs(cent[i][1]-3882)<50: h,k=(2.4 if 'haji ali' in n else 5.5),6  # dargah is modelled by hand
         return h,k,nm if (nm and (known or A>300)) else ''
     lay=['road','walk','ground','park','sand','rail']
     bpt=[];bfl=[];boff=[0];bh=[];bk=[];bn=[];hpt=[];hoff=[0];hb=[]

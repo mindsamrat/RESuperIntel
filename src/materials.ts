@@ -98,5 +98,5 @@ export function farMat() {
 }
 export const farR = { value: 900 };
 export function waterMat() {
-  return patch(new THREE.MeshStandardMaterial({ color: 0x2c4a4c, roughness: 0.16, metalness: 0.0 }), { key: 'water', normal: `{vec2 p=vW.xz;float f=smoothstep(1600.,40.,length(vViewPosition));vec2 a=texture(uNoise,p*.021+uTime*.006).rg-.5,b=texture(uNoise,p*.067-uTime*vec2(.011,.007)).ga-.5,c=texture(uNoise,p*.0037+uTime*.0012).rg-.5;vec3 wn=normalize(vec3((a.x*.5+b.x*.35)*f+c.x*.22,1.,(a.y*.5+b.y*.35)*f+c.y*.22));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}` });
+  return patch(new THREE.MeshStandardMaterial({ color: 0x2c4a4c, roughness: 0.16, metalness: 0.0 }), { key: 'water', normal: `{vec2 p=vW.xz;float f=smoothstep(1600.,40.,length(vViewPosition));vec2 a=texture(uNoise,p*.021+uTime*.006).rg-.5,b=texture(uNoise,p*.067-uTime*vec2(.011,.007)).ga-.5,c=texture(uNoise,p*.0037+uTime*.0012).rg-.5;vec3 wn=normalize(vec3((a.x*.5+b.x*.35)*f+c.x*.05,1.,(a.y*.5+b.y*.35)*f+c.y*.05));normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}` });
 }
