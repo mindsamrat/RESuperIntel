@@ -24,9 +24,19 @@ const touch = matchMedia('(pointer:coarse)').matches; if (touch) document.body.c
 const qn = ((): QN => { const s = store.get<string>('quality', ''); return s in QS ? s as QN : touch ? 'Low' : (navigator.hardwareConcurrency || 4) >= 8 ? 'High' : 'Medium'; })(), Q = QS[qn];
 const bar = (f: number, t: string) => { ($('load').firstElementChild as HTMLElement).style.transform = `scaleX(${f})`; $('load').lastElementChild!.textContent = t; };
 
+const MAP_GZ = 12_092_866;
+async function download(url: string, total: number): Promise<Blob | null> {
+  try {
+    const r = await fetch(url); if (!r.ok || !r.body) return null; const rd = r.body.getReader(), parts: Uint8Array[] = []; let n = 0;
+    for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; bar(Math.min(0.6, n / total * 0.6), `Getting the map, ${(n / 1e6).toFixed(1)} MB`); }
+    return n > 5e6 ? new Blob(parts as BlobPart[]) : null; // anything small is an error page, not the map
+  } catch { return null; }
+}
+/** The map ships gzipped. Some hosts unpack it for us, and some refuse to serve .gz, so a base64 copy (npm run pack) is the fallback. */
 async function fetchCity(): Promise<ArrayBuffer> {
-  const r = await fetch('./city.bin.gz'); if (!r.ok) throw new Error('map ' + r.status); const total = 12_092_866, rd = r.body!.getReader(), parts: Uint8Array[] = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; bar(Math.min(0.6, n / total * 0.6), `Getting the map, ${(n / 1e6).toFixed(1)} MB`); }
-  const blob = new Blob(parts as BlobPart[]), h = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (h[0] !== 0x1f || h[1] !== 0x8b) return blob.arrayBuffer(); // server already decompressed it
+  let blob = await download('./city.bin.gz', MAP_GZ);
+  if (!blob) { const j = await download('./city.json', MAP_GZ * 4 / 3); if (!j) throw new Error('map unavailable'); const s = atob(JSON.parse(await j.text()) as string), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); blob = new Blob([u]); }
+  const h = new Uint8Array(await blob.slice(0, 2).arrayBuffer()); if (h[0] !== 0x1f || h[1] !== 0x8b) return blob.arrayBuffer();
   return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 const frame = () => new Promise<void>(r => setTimeout(r, 0));

@@ -57,7 +57,7 @@ export function groundMat(tex: THREE.DataArrayTexture, marks: boolean) {
       gPud=side?0.:uWet*(k==0||k==8||k==9?smoothstep(.40,.60,n2.r*.62+n1.g*.4)*.85+.15:k==1||k==6?.35:k==2?.3*n2.g:0.);
       diffuseColor.rgb=c*mix(1.,.45,uWet*(k==3||k==4?.4:.9));`,
     rough: 'roughnessFactor=mix(k==7||k==1?.82:.94,.5,uWet*.7);roughnessFactor=mix(roughnessFactor,.07,gPud);',
-    normal: `if(k<8&&!side){float bs=.0055*(1.-gPud)*smoothstep(45.,8.,length(vViewPosition));vec2 dh=vec2(dFdx(gH),dFdy(gH))*bs;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);normal=normalize(abs(dt)*normal-sign(dt)*(dh.x*r1+dh.y*r2)*6.);}
+    normal: `if(k<8&&!side){float bs=.0055*(1.-gPud)*smoothstep(45.,8.,length(vViewPosition));if(bs>1e-5){const float E=.014;vec2 g=vec2(texture(uG,vec3((p+vec2(E,0.))*sc,float(ly))).a,texture(uG,vec3((p+vec2(0.,E))*sc,float(ly))).a)-gH;normal=normalize(normal-(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz*bs/E*1.3);}}
       if(gPud>.2&&length(vViewPosition)<26.){float a=ripple(vW.xz*2.3)+ripple(vW.xz*3.1+7.);normal=normalize(normal+a*.12*gPud*vec3(dFdx(vW.x)+.3,0.,.3));}`,
     end: 'if(k==7)reflectedLight.directSpecular*=.5;', out: 'gl_FragColor.a=1.-gPud;',
   });

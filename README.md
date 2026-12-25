@@ -6,6 +6,7 @@ Open-world motorcycle game in the browser. It uses the real street map of Mumbai
 npm install
 npm run dev      # local server
 npm run build    # type-check and build into dist/
+npm run pack     # same, plus a base64 map for hosts that refuse .gz files
 ```
 
 `dist/` is a static site. Any static host works.
